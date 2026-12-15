@@ -1,47 +1,75 @@
-1. REST (Representational State Transfer)
+# Integration Patterns Compared
 
-A stateless, resource-based API protocol using standard HTTP methods
+![Integration Patterns Compared](docs/images/banner.png)
 
-Best for: CRUD operations in web and mobile apps
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Docs](https://img.shields.io/badge/docs-Markdown-blue.svg)](docs/context.md)
+[![Topic](https://img.shields.io/badge/topic-system%20integration-purple.svg)](docs/context.md)
 
-Risk: over-fetch or under-fetch data because of fixed endpoints
+A practical, architect-level comparison of system integration protocols and patterns: REST, gRPC, GraphQL, SOAP,
+JSON-RPC, tRPC, WebSockets, SSE, webhooks, message queues, event streaming, MQTT, NATS, CDC, batch file transfer,
+and AI-era protocols such as MCP and A2A.
 
-2. gRPC (Google Remote Procedure Call)
+There is no best protocol, only the best fit for a given interaction. This repository helps you choose by
+latency, coupling, direction, delivery guarantees, contracts and operational cost.
 
-A high-performance, contract-based protocol using a binary format
+## What is inside
 
-Best for: internal microservices communication
+| Path                                 | Content                                                                        |
+| ------------------------------------ | ------------------------------------------------------------------------------ |
+| [`docs/context.md`](docs/context.md) | Full reference: article brief, every pattern, comparison table, decision guide |
+| [`docs/images/`](docs/images/)       | Project banner and diagrams                                                    |
 
-Risk: limited browser support
+## Patterns covered
 
-3. GraphQL
+| Category                     | Patterns                                                                      |
+| ---------------------------- | ----------------------------------------------------------------------------- |
+| Synchronous request/response | REST, gRPC (and Connect RPC), GraphQL, SOAP, JSON-RPC, tRPC                   |
+| Real-time and push           | WebSockets, Server-Sent Events, Webhooks, Long polling, WebTransport          |
+| Asynchronous messaging       | Message queues (AMQP, JMS, SQS), Event streaming (Kafka), MQTT, NATS          |
+| Data integration             | Change Data Capture, Batch/file transfer, Shared database (anti-pattern)      |
+| AI and agents                | MCP (Model Context Protocol), A2A (Agent2Agent)                               |
+| Cross-cutting                | OpenAPI, AsyncAPI, CloudEvents, Outbox, Saga, Idempotency, DLQ, OpenTelemetry |
 
-An API query language for clients to request specific data
+## Quick decision guide
 
-Best for: frontend-heavy apps with complex data fetching needs and faster response needs
+| If you need...                                 | Start with                            |
+| ---------------------------------------------- | ------------------------------------- |
+| Public or partner API                          | REST + OpenAPI, webhooks for events   |
+| Low-latency internal service calls             | gRPC or Connect RPC                   |
+| Flexible data fetching for many UI screens     | GraphQL (BFF or federation)           |
+| Server push to browsers                        | SSE (one-way) or WebSockets (two-way) |
+| Work that must survive outages                 | Message queue                         |
+| Many consumers, replay, event-driven design    | Event streaming (Kafka)               |
+| Constrained devices, unreliable networks       | MQTT                                  |
+| Propagate database changes without dual writes | CDC + transactional outbox            |
+| Large volume, latency tolerant                 | Batch/file transfer                   |
+| Expose systems to AI agents                    | MCP server with least-privilege tools |
 
-Risk: performance issues from overly flexible queries
+See [`docs/context.md`](docs/context.md) for the full comparison table, strengths, risks and modern tooling for
+each pattern.
 
-4. SOAP (Simple Object Access Protocol)
+## Support
 
-A protocol using XML for messaging with strict standards
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-orange?logo=buy-me-a-coffee)](https://www.buymeacoffee.com/wallace.espindola)
+[![Star on GitHub](https://img.shields.io/badge/Star%20on-GitHub-black?logo=github)](https://github.com/wallaceespindola/integration-patterns-compared)
 
-Best for: enterprise applications that need high security
+![Stars](https://img.shields.io/github/stars/wallaceespindola/integration-patterns-compared?style=social)
+![Forks](https://img.shields.io/github/forks/wallaceespindola/integration-patterns-compared?style=social)
+![Watchers](https://img.shields.io/github/watchers/wallaceespindola/integration-patterns-compared?style=social)
+![Issues](https://img.shields.io/github/issues/wallaceespindola/integration-patterns-compared)
+![Last commit](https://img.shields.io/github/last-commit/wallaceespindola/integration-patterns-compared)
 
-Risk: verbose and complex because of XML specifications
+If this comparison helped you pick the right integration style, a star helps others find it.
 
-5. WebSockets
+## Author
 
-A bidirectional, real-time protocol over a persistent TCP connection
+**Wallace Espindola**, Solution Architect
 
-Best for: real-time apps, such as chat or sports updates
+- Email: [wallace.espindola@gmail.com](mailto:wallace.espindola@gmail.com)
+- LinkedIn: [linkedin.com/in/wallaceespindola](https://www.linkedin.com/in/wallaceespindola/)
+- GitHub: [github.com/wallaceespindola](https://github.com/wallaceespindola/)
 
-Risk: extra logic needed to handle connection states and reconnections
+## License
 
-6. MQTT (Message Queuing Telemetry Transport)
-
-A lightweight, publish-subscribe protocol
-
-Best for: IoT and sensor devices
-
-Risk: complex queries and large payloads may not work well
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
