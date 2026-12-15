@@ -6,19 +6,37 @@
 [![Docs](https://img.shields.io/badge/docs-Markdown-blue.svg)](docs/context.md)
 [![Topic](https://img.shields.io/badge/topic-system%20integration-purple.svg)](docs/context.md)
 
-A practical, architect-level comparison of system integration protocols and patterns: REST, gRPC, GraphQL, SOAP,
-JSON-RPC, tRPC, WebSockets, SSE, webhooks, message queues, event streaming, MQTT, NATS, CDC, batch file transfer,
-and AI-era protocols such as MCP and A2A.
+A solution architect's guide to system integration design: how to choose integration styles from quality
+attributes, coupling, consistency and failure modes, and how to compose them into a coherent architecture.
 
-There is no best protocol, only the best fit for a given interaction. This repository helps you choose by
-latency, coupling, direction, delivery guarantees, contracts and operational cost.
+It pairs a **decision framework** (trade-offs, topologies, defaults by boundary, anti-patterns, reference
+architectures, ADR template) with a **catalog** of protocols and patterns: REST, gRPC, GraphQL, SOAP, JSON-RPC,
+tRPC, WebSockets, SSE, webhooks, message queues, event streaming, MQTT, NATS, CDC, batch file transfer, and
+AI-era protocols such as MCP and A2A.
+
+There is no best protocol, only the best fit for a given interaction.
 
 ## What is inside
 
-| Path                                 | Content                                                                        |
-| ------------------------------------ | ------------------------------------------------------------------------------ |
-| [`docs/context.md`](docs/context.md) | Full reference: article brief, every pattern, comparison table, decision guide |
-| [`docs/images/`](docs/images/)       | Project banner and diagrams                                                    |
+| Path                                 | Content                                                                                        |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| [`docs/context.md`](docs/context.md) | Article brief, architect decision framework, pattern catalog, comparison table, decision guide |
+| [`docs/images/`](docs/images/)       | Project banner and diagrams                                                                    |
+
+## Architecture design choices covered
+
+| Topic                    | Examples                                                                              |
+| ------------------------ | ------------------------------------------------------------------------------------- |
+| Decision drivers         | Latency, availability, scalability, consistency, auditability, interoperability, cost |
+| Coupling dimensions      | Temporal, location, format, semantic, platform, deployment                            |
+| Core trade-offs          | Sync vs async, commands vs events, orchestration vs choreography, push vs pull        |
+| Consistency and delivery | Eventual consistency, outbox, sagas, at-least-once with idempotency, ordering by key  |
+| Contracts and evolution  | Contract-first, versioning, schema compatibility, consumer-driven contracts           |
+| Topologies               | Point-to-point, ESB, API-led, gateway + BFF, event mesh, service mesh, data mesh      |
+| Build vs buy             | Frameworks (Camel, Spring Integration), iPaaS, managed cloud brokers                  |
+| Failure modes            | Cascades, lag, duplicates, poison messages, schema breaks, partial failures           |
+| Anti-patterns            | Distributed monolith, dual writes, shared database, logic in the pipes, retry storms  |
+| Reference architectures  | E-commerce, IoT, B2B SaaS, AI assistant platform, legacy modernization                |
 
 ## Patterns covered
 
