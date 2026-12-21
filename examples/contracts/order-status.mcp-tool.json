@@ -1,0 +1,15 @@
+{
+  "name": "get_order_status",
+  "description": "Read-only. Returns the status of one order that belongs to the signed-in user.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "orderId": {
+        "type": "string",
+        "description": "Order identifier, for example order-42"
+      }
+    },
+    "required": ["orderId"],
+    "additionalProperties": false
+  }
+}

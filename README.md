@@ -5,6 +5,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Docs](https://img.shields.io/badge/docs-Markdown-blue.svg)](docs/context.md)
 [![Topic](https://img.shields.io/badge/topic-system%20integration-purple.svg)](docs/context.md)
+[![Java](https://img.shields.io/badge/Java-25-orange.svg)](examples/java-reliability)
+[![CI](https://github.com/wallaceespindola/integration-patterns-compared/actions/workflows/ci.yml/badge.svg)](https://github.com/wallaceespindola/integration-patterns-compared/actions/workflows/ci.yml)
+[![Docs](https://github.com/wallaceespindola/integration-patterns-compared/actions/workflows/docs.yml/badge.svg)](https://github.com/wallaceespindola/integration-patterns-compared/actions/workflows/docs.yml)
 
 A solution architect's guide to system integration design: how to choose integration styles from quality
 attributes, coupling, consistency and failure modes, and how to compose them into a coherent architecture.
@@ -18,10 +21,15 @@ There is no best protocol, only the best fit for a given interaction.
 
 ## What is inside
 
-| Path                                 | Content                                                                                        |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| [`docs/context.md`](docs/context.md) | Article brief, architect decision framework, pattern catalog, comparison table, decision guide |
-| [`docs/images/`](docs/images/)       | Project banner and diagrams                                                                    |
+| Path                                                       | Content                                                                                            |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| [`docs/context.md`](docs/context.md)                       | Article brief, architect decision framework, pattern catalog, comparison table, decision guide     |
+| [`docs/glossary.md`](docs/glossary.md)                     | Every acronym used in the repo, expanded and explained                                             |
+| [`docs/adr/`](docs/adr/)                                   | A filled-in Architecture Decision Record for an integration choice                                 |
+| [`docs/diagrams/`](docs/diagrams/)                         | Decision flow, sync vs async, reference architecture, outbox and webhook sequences (sources + PNG) |
+| [`examples/contracts/`](examples/contracts/)               | OpenAPI, Protobuf, AsyncAPI, CloudEvents and MCP tool examples                                     |
+| [`examples/java-reliability/`](examples/java-reliability/) | Java 25 outbox, relay, idempotent consumer, retry with jitter, webhook signatures, with tests      |
+| [`docs/presentations/`](docs/presentations/)               | Talk deck (Marp source, PDF, editable PPTX)                                                        |
 
 ## Architecture design choices covered
 
@@ -48,6 +56,19 @@ There is no best protocol, only the best fit for a given interaction.
 | Data integration             | Change Data Capture, Batch/file transfer, Shared database (anti-pattern)      |
 | AI and agents                | MCP (Model Context Protocol), A2A (Agent2Agent)                               |
 | Cross-cutting                | OpenAPI, AsyncAPI, CloudEvents, Outbox, Saga, Idempotency, DLQ, OpenTelemetry |
+
+## Run the examples
+
+The Java module needs only JDK 25 and Maven: it uses in-memory H2, so there is no Docker or broker to start.
+
+```bash
+make test       # mvn -B verify in examples/java-reliability
+make check      # Markdown lint, offline link check and tests
+make diagrams   # re-render diagram sources to PNG
+make slides     # export the talk to PDF and PPTX
+```
+
+![Decision flow from interaction to integration style](docs/diagrams/decision-flow.png)
 
 ## Quick decision guide
 

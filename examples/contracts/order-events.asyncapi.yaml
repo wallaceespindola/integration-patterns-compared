@@ -1,0 +1,31 @@
+asyncapi: 3.0.0
+info:
+  title: Order events
+  version: 1.0.0
+  description: Integration events published by the order domain through the transactional outbox.
+channels:
+  orderPlaced:
+    address: orders.order-placed.v1
+    messages:
+      orderPlaced:
+        $ref: "#/components/messages/OrderPlaced"
+operations:
+  publishOrderPlaced:
+    action: send
+    channel:
+      $ref: "#/channels/orderPlaced"
+components:
+  messages:
+    OrderPlaced:
+      contentType: application/cloudevents+json
+      payload:
+        type: object
+        required: [orderId, customerId, totalCents]
+        properties:
+          orderId:
+            type: string
+            description: Partition key. Order is guaranteed per order, not across orders.
+          customerId:
+            type: string
+          totalCents:
+            type: integer

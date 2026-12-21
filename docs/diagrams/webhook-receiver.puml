@@ -1,0 +1,27 @@
+@startuml webhook-receiver
+!include house-style.puml
+title Receive, verify, enqueue, then process
+
+participant "Provider" as provider
+participant "Webhook endpoint" as endpoint
+queue "Internal queue" as queue
+participant "Worker" as worker
+database "Dedupe table" as dedupe
+
+provider -> endpoint : POST + webhook-id,\nwebhook-timestamp, webhook-signature
+endpoint -> endpoint : verify HMAC and timestamp
+alt invalid or stale
+  endpoint --> provider : 401
+else valid
+  endpoint -> queue : enqueue raw event
+  endpoint --> provider : 2xx within seconds
+end
+queue -> worker : deliver
+worker -> dedupe : INSERT webhook-id
+alt already seen
+  worker -> worker : skip
+else first time
+  worker -> worker : apply side effect
+end
+note over provider, endpoint : Provider retries on timeout or 5xx.\nSame webhook-id every retry.
+@enduml

@@ -1,0 +1,31 @@
+@startuml relay-crash
+!include house-style.puml
+title One OutboxRelay.relay(batchSize) run and where it can stop
+
+start
+:SELECT rows WHERE published_at IS NULL
+ORDER BY created_at, id LIMIT batchSize;
+while (next row?) is (yes)
+  :publisher.publish(message);
+  if (publish threw?) then (yes)
+    :return published so far
+    (row and everything after it stay pending,
+    order kept for the next run); <<#fffbeb>>
+    stop
+  else (no)
+  endif
+  :<b>crash window</b>
+  broker has the message,
+  published_at is still NULL; <<#fef2f2>>
+  :UPDATE outbox SET published_at = now;
+  :published++;
+endwhile (no)
+:return published;
+stop
+note right
+  A crash inside the window means
+  the next run publishes the row again:
+  at-least-once delivery, so the
+  consumer dedupes on the message ID.
+end note
+@enduml

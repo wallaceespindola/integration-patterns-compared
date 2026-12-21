@@ -1,0 +1,27 @@
+@startuml outbox-sequence
+!include house-style.puml
+title Transactional outbox with an idempotent consumer
+
+participant "Order service" as svc
+database "Orders DB" as db
+participant "Outbox relay\n(or CDC)" as relay
+queue "Broker topic" as broker
+participant "Shipping consumer" as consumer
+database "Shipping DB" as sdb
+
+svc -> db : BEGIN
+svc -> db : INSERT order
+svc -> db : INSERT outbox row (OrderPlaced)
+svc -> db : COMMIT
+note right of db : One local transaction.\nNo dual write.
+relay -> db : SELECT unpublished rows
+relay -> broker : publish, wait for ack
+relay -> db : mark published
+note over relay, broker : Crash before "mark published"\nmeans the event goes out twice.
+broker -> consumer : deliver (at-least-once)
+consumer -> sdb : INSERT processed message ID\n+ apply side effect, one transaction
+alt duplicate
+  consumer -> sdb : primary key violation
+  consumer -> consumer : skip, ack
+end
+@enduml

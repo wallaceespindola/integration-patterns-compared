@@ -212,6 +212,29 @@ Choose by number of connectors, change rate and team skills.
 (upgrades, capacity, security, DR). Default to managed offerings unless cost at scale, data residency or
 latency justifies running it yourself.
 
+**Contract gates in CI.** These commands turn the compatibility rules above into failing builds:
+
+```bash
+buf breaking --against '.git#branch=main'
+```
+
+```bash
+oasdiff breaking --fail-on ERR base/orders.openapi.yaml examples/contracts/orders.openapi.yaml
+```
+
+```bash
+pact-broker can-i-deploy --pacticipant shipping-consumer --version "$GIT_SHA" --to-environment production
+```
+
+`buf breaking` compares Protobuf files with the main branch ([Buf docs](https://buf.build/docs/breaking/)).
+`oasdiff breaking --fail-on ERR` exits with code 1 on a breaking OpenAPI change
+([oasdiff](https://github.com/oasdiff/oasdiff/blob/main/docs/BREAKING-CHANGES.md)). Pact's `can-i-deploy` checks
+that the version about to deploy is compatible with the versions of the other apps in the target environment
+([Pact docs](https://docs.pact.io/pact_broker/can_i_deploy)). In Confluent Schema Registry, `BACKWARD` (the default)
+means consumers using the new schema can read data written with the last schema, so consumers upgrade before
+producers ([Confluent docs](https://docs.confluent.io/platform/current/schema-registry/fundamentals/schema-evolution.html)).
+Spectral ([stoplightio/spectral](https://github.com/stoplightio/spectral)) lints OpenAPI and AsyncAPI documents.
+
 ### 1.5 Integration topologies
 
 | Topology                    | Description                                                                  | Fits                                                 | Risks                                           |
@@ -247,7 +270,8 @@ backbone between domains, and CDC or batch toward the analytics plane.
   brokers, HMAC signatures for webhooks, certificates for devices); authorization at the right granularity
   (endpoint, field, topic); payload encryption for sensitive data on shared topics; input validation at every
   trust boundary; least-privilege tools for AI agents.
-- **Resilience**: timeouts on every call, retries with exponential backoff and jitter only for idempotent
+- **Resilience**: timeouts on every call, retries with exponential backoff and jitter (the "full jitter" variant
+  from the AWS Architecture Blog post "Exponential Backoff and Jitter") only for idempotent
   operations, circuit breakers, bulkheads, rate limiting, DLQs with an owner and a replay procedure.
 - **Scalability**: stateless request handling, partition keys chosen for even load, consumer parallelism sized to
   partitions, backpressure end to end.
@@ -283,7 +307,8 @@ Design each integration by asking what happens when things go wrong:
 - **CRUD event leakage**: publishing raw table changes as the public contract; publish domain-level events.
 - **Logic in the pipes**: business rules in the ESB, gateway or broker transformations.
 - **Kafka as a task queue for everything**: low-volume work queues with per-message retries fit a queue better.
-- **Retry storms**: retries at every layer multiplying load during an incident; retry at one layer with budgets.
+- **Retry storms**: retries at every layer multiplying load during an incident; retry at one layer with budgets (three
+  layers that each try three times can send up to 3 x 3 x 3 = 27 calls to the failing service for one request).
 - **One protocol everywhere**: forcing REST, gRPC or Kafka on every interaction regardless of fit.
 
 ### 1.10 Reference architectures
@@ -502,6 +527,16 @@ push layer so application services stay stateless, and consider managed push ser
 - **Modern tooling**: Standard Webhooks spec, CloudEvents payload envelope, Svix and Hookdeck for delivery and
   ingestion, receive-then-enqueue pattern (ack fast, process asynchronously).
 
+**Standard Webhooks details** (from the
+[spec](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md)): headers
+`webhook-id`, `webhook-timestamp` and `webhook-signature`; the signed content is `msg_id.timestamp.payload`, sent as
+`v1,<base64>` HMAC-SHA256; secrets are Base64 with a `whsec_` prefix. The signature header can carry several
+space-separated signatures, which allows key rotation without downtime. Receivers must use a constant-time
+comparison (in Java, `MessageDigest.isEqual`). The spec asks for "some allowable tolerance" on the timestamp
+without fixing a number; this repo uses five minutes. Retries keep the same `webhook-id` with a new timestamp, so
+`webhook-id` is the idempotency key. A 2xx response means success, the recommended request timeout is 15 to 30
+seconds, and retries can span several days. The spec makes no ordering promise.
+
 ### 3.4 Long polling
 
 - **What**: Client sends a request that the server holds open until data is available or a timeout expires.
@@ -603,6 +638,12 @@ integration on APIs and events.
 - **Risks**: Exposes internal table schema as a contract (use the outbox pattern to publish domain events
   instead); schema changes ripple downstream; initial snapshot and log retention need planning.
 - **Modern tooling**: Debezium, Kafka Connect, AWS DMS, Fivetran, Airbyte.
+- **Outbox with CDC**: the Debezium
+  [Outbox Event Router](https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html)
+  reads an outbox table whose default columns are `id`, `aggregatetype`, `aggregateid`, `type` and `payload`. With
+  a polling relay instead, run more than one relay only with row locking such as `SELECT ... FOR UPDATE SKIP LOCKED`
+  where the database supports it, and prune published outbox rows and consumer dedupe rows once they are older than
+  the broker's redelivery window.
 
 ### 5.2 Batch and file transfer (ETL/ELT)
 
@@ -636,10 +677,17 @@ limits; assume tool outputs can carry prompt injection.
 
 ### 6.1 MCP (Model Context Protocol)
 
-- **What**: Open protocol (introduced by Anthropic, now broadly adopted) for connecting AI applications to tools,
-  resources and prompts exposed by servers.
+- **What**: Open protocol (introduced by Anthropic, donated in December 2025 to the Agentic AI Foundation, a Linux
+  Foundation directed fund) for connecting AI applications to tools, resources and prompts exposed by servers.
 - **How it works**: JSON-RPC 2.0 over stdio (local) or Streamable HTTP with SSE (remote). Servers expose tools,
-  resources and prompts with JSON Schema; clients discover them at runtime. OAuth 2.1 for remote authorization.
+  resources and prompts with JSON Schema; clients discover them at runtime. OAuth 2.1 for remote authorization
+  (optional; HTTP transports should follow it, and servers must reject tokens not issued for them). Streamable
+  HTTP (since revision 2025-03-26) sends each request as a POST and answers with one JSON object or an SSE stream
+  scoped to that request. Revision 2026-07-28 removed protocol-level sessions and the `initialize` handshake, moved
+  long-running tasks into an official extension and documents OpenTelemetry trace context in `_meta`
+  ([changelog](https://modelcontextprotocol.io/specification/2026-07-28/changelog)). The tools spec asks servers
+  to validate inputs, enforce access control, rate-limit and sanitize outputs, and clients to log tool use for
+  audit ([tools](https://modelcontextprotocol.io/specification/latest/server/tools)).
 - **Best for**: Giving AI assistants and agents access to internal systems, APIs and data in a standard way,
   instead of writing a custom integration per model or agent framework.
 - **Strengths**: Write once, use from any MCP-capable client; runtime discovery; growing ecosystem.
@@ -648,12 +696,16 @@ limits; assume tool outputs can carry prompt injection.
 
 ### 6.2 A2A (Agent2Agent Protocol)
 
-- **What**: Open protocol (Linux Foundation project, started by Google) for agents to discover and delegate tasks
-  to other agents.
-- **How it works**: JSON-RPC over HTTP with SSE streaming; agents publish an Agent Card describing capabilities;
-  tasks have lifecycle states and can be long-running.
-- **Best for**: Multi-agent systems across vendors or teams.
-- **Risks**: Early ecosystem; trust, authorization and auditing across agents are open problems.
+- **What**: Open protocol (started by Google, a Linux Foundation project since June 2025) for agents to discover
+  and delegate tasks to other agents. Version 1.0 is the first stable specification (Linux Foundation, April 2026).
+- **How it works**: JSON-RPC, gRPC or HTTP+JSON bindings, with SSE streaming and webhook push notifications;
+  agents publish an Agent Card at `/.well-known/agent-card.json`; tasks have lifecycle states (submitted, working,
+  input required, auth required, completed, failed, canceled, rejected) and can be long-running. Agents
+  collaborate without access to each other's internal state, memory or tools
+  ([spec](https://a2a-protocol.org/latest/specification/)).
+- **Best for**: Multi-agent systems across vendors or teams. Complements MCP: MCP connects an agent to tools, A2A
+  connects agents to agents.
+- **Risks**: Young ecosystem; trust, authorization and auditing across agents remain hard design problems.
 
 ---
 
@@ -718,3 +770,30 @@ Shortcut for common cases. For non-trivial decisions, run the framework in secti
 Rule of thumb: most real systems combine several. A typical setup uses REST at the edge, gRPC between services,
 Kafka for domain events, an outbox for reliable publishing, SSE or WebSockets for the UI, and webhooks for
 external partners.
+
+---
+
+## 10. Examples in this repository
+
+Runnable and copy-paste examples that articles and slides quote verbatim.
+
+| Path                                               | What it shows                                                                          |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `examples/contracts/orders.openapi.yaml`           | REST edge API: `202 Accepted`, required `Idempotency-Key`, RFC 9457 problem responses  |
+| `examples/contracts/inventory.proto`               | Internal gRPC query; `reserved` field numbers for safe schema evolution                |
+| `examples/contracts/order-events.asyncapi.yaml`    | AsyncAPI 3.0 contract for the `OrderPlaced` integration event, keyed by order ID       |
+| `examples/contracts/order-placed.cloudevent.json`  | The same event in a CloudEvents 1.0 envelope                                           |
+| `examples/contracts/order-status.mcp-tool.json`    | A read-only, narrowly scoped MCP tool definition over the existing orders API          |
+| `docs/adr/ADR-001-order-placed-events.md`          | A filled-in ADR using the template in section 1.12                                     |
+| `examples/java-reliability/.../OrderService.java`  | Order row and outbox row written in one local transaction (no dual write)              |
+| `examples/java-reliability/.../OutboxRelay.java`   | Polling relay; a crash between publish and mark re-sends, so delivery is at-least-once |
+| `examples/java-reliability/.../IdempotentConsumer` | Dedupe table insert and side effect in one transaction; duplicates are skipped         |
+| `examples/java-reliability/.../Retry.java`         | Capped exponential backoff with full jitter, for idempotent calls only                 |
+| `examples/java-reliability/.../WebhookSignature`   | Standard Webhooks HMAC-SHA256 verification with a 5-minute timestamp tolerance         |
+
+The Java module uses Java 25, plain JDBC on in-memory H2 and JUnit 5, so `make test` runs without Docker or a
+broker. In production, replace the polling relay with CDC (Debezium outbox event router) when the database and
+platform support it, and put the publisher on a real broker client.
+
+Shared diagrams live in `docs/diagrams/`: `decision-flow`, `sync-vs-async`, `reference-architecture`,
+`outbox-sequence`, `webhook-receiver`, `contract-gates`.

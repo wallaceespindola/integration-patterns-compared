@@ -1,0 +1,61 @@
+---
+config:
+  theme: base
+  themeVariables:
+    fontFamily: arial
+    fontSize: 16px
+    background: "#ffffff"
+    primaryColor: "#eef2ff"
+    primaryBorderColor: "#6366f1"
+    primaryTextColor: "#0f172a"
+    secondaryColor: "#f0fdfa"
+    secondaryBorderColor: "#14b8a6"
+    tertiaryColor: "#f8fafc"
+    tertiaryBorderColor: "#cbd5e1"
+    lineColor: "#64748b"
+    textColor: "#0f172a"
+    clusterBkg: "#f8fafc"
+    clusterBorder: "#cbd5e1"
+    edgeLabelBackground: "#ffffff"
+    noteBkgColor: "#fffbeb"
+    noteBorderColor: "#f59e0b"
+    noteTextColor: "#0f172a"
+    actorBkg: "#eef2ff"
+    actorBorder: "#6366f1"
+    actorTextColor: "#0f172a"
+    signalColor: "#64748b"
+    signalTextColor: "#0f172a"
+    labelBoxBkgColor: "#eef2ff"
+    labelBoxBorderColor: "#6366f1"
+    activationBkgColor: "#e0e7ff"
+    activationBorderColor: "#6366f1"
+  flowchart:
+    curve: basis
+    padding: 18
+    nodeSpacing: 50
+    rankSpacing: 60
+    wrappingWidth: 260
+---
+flowchart TB
+    subgraph sync["Synchronous chain: availabilities multiply"]
+        direction LR
+        c1(["Client"]):::dark --> a1("A 99.9%"):::primary --> b1("B 99.9%"):::primary --> d1("C 99.9%"):::primary --> e1("D 99.9%"):::primary --> f1("E 99.9%"):::primary
+        f1 -.- note1("Ceiling about 99.5%<br/>0.999 to the power of 5"):::warn
+    end
+    subgraph async["Async boundary: the chain breaks"]
+        direction LR
+        c2(["Client"]):::dark --> a2("A 99.9%"):::primary --> q2[("Broker")]:::ok
+        q2 --> b2("B"):::muted
+        q2 --> d2("C"):::muted
+        q2 --> e2("D"):::muted
+        a2 -.- note2("Client sees A only<br/>B, C, D catch up later"):::ok
+    end
+    sync ~~~ async
+
+    classDef primary fill:#eef2ff,stroke:#6366f1,stroke-width:2px,color:#0f172a
+    classDef accent fill:#f0fdfa,stroke:#14b8a6,stroke-width:2px,color:#0f172a
+    classDef dark fill:#0b1530,stroke:#6366f1,stroke-width:2px,color:#ffffff
+    classDef muted fill:#f8fafc,stroke:#94a3b8,stroke-width:1.5px,color:#334155
+    classDef warn fill:#fffbeb,stroke:#f59e0b,stroke-width:2px,color:#78350f
+    classDef danger fill:#fef2f2,stroke:#ef4444,stroke-width:2px,color:#7f1d1d
+    classDef ok fill:#f0fdf4,stroke:#22c55e,stroke-width:2px,color:#14532d

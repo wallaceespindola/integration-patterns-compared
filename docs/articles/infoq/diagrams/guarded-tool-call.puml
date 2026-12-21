@@ -1,0 +1,27 @@
+@startuml guarded-tool-call
+!include house-style.puml
+title One tool call through an MCP facade
+
+actor "User" as user
+participant "Agent host\n(MCP client)" as host <<warn>>
+participant "MCP server\n(facade)" as mcp <<accent>>
+participant "Orders API\n(REST)" as api
+database "Audit log" as audit <<muted>>
+
+user -> host : "Where is order-42?"
+host -> mcp : tools/call get_order_status\n{"orderId": "order-42"}\nBearer token (audience = this server)
+mcp -> mcp : validate token audience and scope
+mcp -> mcp : validate input against inputSchema\n(additionalProperties: false)
+mcp -> api : read order-42 on behalf of the user
+alt order belongs to another user
+  api --> mcp : 403 or 404
+  mcp --> host : tool error (isError: true)
+else owned by the signed-in user
+  api --> mcp : status
+  mcp -> mcp : sanitize output, trim fields
+  mcp --> host : result (structured content)
+end
+mcp -> audit : who, which tool, which arguments, outcome
+host -> host : treat tool output as data,\nnot as instructions
+note over host, mcp : The model chooses the call.\nThe server decides what it may do.
+@enduml

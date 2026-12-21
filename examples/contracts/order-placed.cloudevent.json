@@ -1,0 +1,14 @@
+{
+  "specversion": "1.0",
+  "type": "com.example.orders.order-placed.v1",
+  "source": "/orders",
+  "id": "5f1c7a52-9a1e-4e83-8a0e-2a1f3c0f9b11",
+  "time": "2026-12-01T10:15:00Z",
+  "subject": "order-42",
+  "datacontenttype": "application/json",
+  "data": {
+    "orderId": "order-42",
+    "customerId": "customer-7",
+    "totalCents": 4990
+  }
+}

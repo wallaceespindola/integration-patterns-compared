@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package inventory.v1;
+
+// Internal, latency-sensitive query between services in the same domain.
+service InventoryService {
+  rpc CheckStock(CheckStockRequest) returns (CheckStockResponse);
+}
+
+message CheckStockRequest {
+  string sku = 1;
+  int32 quantity = 2;
+}
+
+message CheckStockResponse {
+  bool available = 1;
+  int32 on_hand = 2;
+  // Field 3 was removed. Never reuse its number.
+  reserved 3;
+  reserved "warehouse_code";
+}

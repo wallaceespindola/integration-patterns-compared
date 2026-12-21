@@ -1,0 +1,45 @@
+@startuml module-map
+!include house-style.puml
+title java-reliability: classes, tables and the tests that pin them
+left to right direction
+
+package "Producer side" {
+  component "OrderService" as svc
+  component "OutboxRelay" as relay
+  component "Publisher\n(broker client)" as pub <<muted>>
+}
+package "Consumer side" {
+  component "IdempotentConsumer" as cons
+  component "Handler\n(side effect)" as handler <<muted>>
+}
+package "Edges" {
+  component "Retry" as retry <<accent>>
+  component "WebhookSignature" as sig <<accent>>
+}
+database "H2 (one JDBC connection)" as db {
+  rectangle "orders" as orders
+  rectangle "outbox" as outbox
+  rectangle "processed_messages" as processed
+  rectangle "shipments" as shipments
+}
+package "src/test" {
+  component "OutboxTest" as t1 <<ok>>
+  component "IdempotentConsumerTest" as t2 <<ok>>
+  component "RetryTest" as t3 <<ok>>
+  component "WebhookSignatureTest" as t4 <<ok>>
+}
+
+svc --> orders : INSERT
+svc --> outbox : INSERT\n(same transaction)
+relay --> outbox : SELECT pending,\nUPDATE published_at
+relay --> pub : publish()
+cons --> processed : INSERT message_id
+cons --> handler : handle()
+handler --> shipments : INSERT\n(same transaction)
+
+t1 ..> svc
+t1 ..> relay
+t2 ..> cons
+t3 ..> retry
+t4 ..> sig
+@enduml
