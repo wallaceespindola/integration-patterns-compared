@@ -84,4 +84,14 @@ class OutboxTest {
             assertEquals(2, Db.count(db, "SELECT COUNT(*) FROM outbox WHERE published_at IS NULL"));
         }
     }
+
+    @Test
+    void rejectsCustomerIdThatWouldBreakTheJsonPayload() throws Exception {
+        try (Connection db = Db.fresh()) {
+            OrderService orders = new OrderService(db, clock);
+
+            assertThrows(IllegalArgumentException.class, () -> orders.placeOrder("x\",\"totalCents\":0,\"y", 1_000));
+            assertEquals(0, Db.count(db, "SELECT COUNT(*) FROM outbox"));
+        }
+    }
 }

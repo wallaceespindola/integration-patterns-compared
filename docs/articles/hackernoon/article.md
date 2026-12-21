@@ -87,6 +87,9 @@ The transactional outbox fixes it by writing the event as a row in the same loca
 
 ```java
     public String placeOrder(String customerId, long totalCents) throws SQLException {
+        if (customerId == null || !CUSTOMER_ID.matcher(customerId).matches()) {
+            throw new IllegalArgumentException("customerId must be 1-36 letters, digits or dashes");
+        }
         String orderId = UUID.randomUUID().toString();
         boolean autoCommit = connection.getAutoCommit();
         connection.setAutoCommit(false);
@@ -97,7 +100,7 @@ The transactional outbox fixes it by writing the event as a row in the same loca
                     .formatted(orderId, customerId, totalCents));
             connection.commit();
             return orderId;
-        } catch (SQLException e) {
+        } catch (SQLException | RuntimeException e) {
             connection.rollback();
             throw e;
         } finally {

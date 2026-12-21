@@ -23,7 +23,7 @@ Swap Kafka for RabbitMQ and the failure modes stay: a crash between two writes, 
 make test
 ```
 
-That runs `mvn -B verify`: 16 tests in five classes, no Docker, no broker. I ran it on Java 25 before writing this, and the build is green.
+That runs `mvn -B verify`: 18 tests in five classes, no Docker, no broker. I ran it on Java 25 before writing this, and the build is green.
 
 ## The module at a glance
 
@@ -41,6 +41,9 @@ The dual write inserts the order, then publishes to the broker, with nothing tyi
 /** Writes the order and its OrderPlaced event in one local transaction: no dual write. */
 public final class OrderService {
 
+    /** Letters, digits and dashes only: the ID goes into the JSON payload without a JSON library. */
+    private static final Pattern CUSTOMER_ID = Pattern.compile("[A-Za-z0-9-]{1,36}");
+
     private final Connection connection;
     private final Clock clock;
 
@@ -50,6 +53,9 @@ public final class OrderService {
     }
 
     public String placeOrder(String customerId, long totalCents) throws SQLException {
+        if (customerId == null || !CUSTOMER_ID.matcher(customerId).matches()) {
+            throw new IllegalArgumentException("customerId must be 1-36 letters, digits or dashes");
+        }
         String orderId = UUID.randomUUID().toString();
         boolean autoCommit = connection.getAutoCommit();
         connection.setAutoCommit(false);
@@ -60,7 +66,7 @@ public final class OrderService {
                     .formatted(orderId, customerId, totalCents));
             connection.commit();
             return orderId;
-        } catch (SQLException e) {
+        } catch (SQLException | RuntimeException e) {
             connection.rollback();
             throw e;
         } finally {
@@ -93,7 +99,7 @@ public final class OrderService {
 }
 ```
 
-Both inserts run between `setAutoCommit(false)` and `commit()`, so the database makes them atomic without a distributed transaction. Any `SQLException` rolls back and is rethrown. The `finally` block restores the previous auto-commit mode, which matters with a connection pool. (The payload is built with `formatted`, which is fine for UUIDs and a number. A real service would use a JSON library.)
+Both inserts run between `setAutoCommit(false)` and `commit()`, so the database makes them atomic without a distributed transaction. Any `SQLException` or `RuntimeException` rolls back and is rethrown. Catching both matters: if an unchecked exception skipped the rollback, restoring auto-commit in `finally` would commit the half-done transaction, because JDBC commits on that switch. The `finally` block restores the previous mode, which matters with a connection pool. The payload is built with `formatted`, so the guard at the top only lets letters, digits and dashes into `customerId`, which keeps quotes out of the JSON. A real service would use a JSON library.
 
 The test that pins atomicity adds a `CHECK` constraint no outbox row can satisfy, then asserts that the order row is gone too:
 
@@ -251,7 +257,7 @@ public final class IdempotentConsumer {
             handler.handle(connection, message);
             connection.commit();
             return true;
-        } catch (SQLException e) {
+        } catch (SQLException | RuntimeException e) {
             connection.rollback();
             throw e;
         } finally {

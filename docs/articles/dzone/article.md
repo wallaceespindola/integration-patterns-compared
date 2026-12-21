@@ -170,7 +170,7 @@ Here is the consumer side, trimmed from the repo's `IdempotentConsumer.java`:
             handler.handle(connection, message);
             connection.commit();
             return true;
-        } catch (SQLException e) {
+        } catch (SQLException | RuntimeException e) {
             connection.rollback();
             throw e;
         } finally {

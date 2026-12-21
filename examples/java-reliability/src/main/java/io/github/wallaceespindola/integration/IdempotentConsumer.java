@@ -41,7 +41,7 @@ public final class IdempotentConsumer {
             handler.handle(connection, message);
             connection.commit();
             return true;
-        } catch (SQLException e) {
+        } catch (SQLException | RuntimeException e) {
             connection.rollback();
             throw e;
         } finally {

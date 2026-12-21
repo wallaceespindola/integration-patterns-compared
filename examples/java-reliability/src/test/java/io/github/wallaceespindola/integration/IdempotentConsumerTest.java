@@ -47,4 +47,16 @@ class IdempotentConsumerTest {
             assertEquals(0, Db.count(db, "SELECT COUNT(*) FROM processed_messages"));
         }
     }
+
+    @Test
+    void runtimeFailureInHandlerRollsBackTheDedupeRow() throws Exception {
+        try (Connection db = Db.fresh()) {
+            IdempotentConsumer failing = new IdempotentConsumer(db, (connection, message) -> {
+                throw new IllegalStateException("bug in handler");
+            }, Clock.systemUTC());
+
+            assertThrows(IllegalStateException.class, () -> failing.consume(ORDER_PLACED));
+            assertEquals(0, Db.count(db, "SELECT COUNT(*) FROM processed_messages"));
+        }
+    }
 }

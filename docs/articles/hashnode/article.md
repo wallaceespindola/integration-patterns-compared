@@ -191,7 +191,7 @@ The worker is where the business work happens, and where the duplicates have to 
             handler.handle(connection, message);
             connection.commit();
             return true;
-        } catch (SQLException e) {
+        } catch (SQLException | RuntimeException e) {
             connection.rollback();
             throw e;
         } finally {

@@ -105,6 +105,7 @@ style: |
   section.lead a { color: #5eead4; }
   section.bigcode pre { font-size: 0.62em; }
   section.midcode pre { font-size: 0.56em; }
+  section.smallcode pre { font-size: 0.5em; }
   pre + pre { margin-top: 16px; }
   .hljs-attr, .hljs-attribute { color: #7dd3fc; }
 ---
@@ -339,12 +340,15 @@ So the practical design is at-least-once delivery with idempotent consumers. The
 
 ---
 
-<!-- _class: midcode -->
+<!-- _class: smallcode -->
 
 # Transactional outbox: no dual write
 
 ```java
     public String placeOrder(String customerId, long totalCents) throws SQLException {
+        if (customerId == null || !CUSTOMER_ID.matcher(customerId).matches()) {
+            throw new IllegalArgumentException("customerId must be 1-36 letters, digits or dashes");
+        }
         String orderId = UUID.randomUUID().toString();
         boolean autoCommit = connection.getAutoCommit();
         connection.setAutoCommit(false);
@@ -355,7 +359,7 @@ So the practical design is at-least-once delivery with idempotent consumers. The
                     .formatted(orderId, customerId, totalCents));
             connection.commit();
             return orderId;
-        } catch (SQLException e) {
+        } catch (SQLException | RuntimeException e) {
             connection.rollback();
             throw e;
         } finally {
@@ -403,7 +407,7 @@ If the relay crashes after publishing and before marking, the event goes out twi
             handler.handle(connection, message);
             connection.commit();
             return true;
-        } catch (SQLException e) {
+        } catch (SQLException | RuntimeException e) {
             connection.rollback();
             throw e;
         } finally {
