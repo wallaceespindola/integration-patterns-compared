@@ -2,11 +2,11 @@
 
 ![Abstract ember-coloured ribbon of light trails crossing a dark sky, with the words "Govern contracts"](banner.jpg)
 
-**TL;DR:** Protocol sprawl across many teams is a governance problem more than a technology one. This proposal names an owner for every contract, uses an ADR as the gate for new styles and breaking changes, and puts lint, breaking-change, schema registry and contract-test checks in CI.
+**TL;DR:** Protocol sprawl across many teams is mostly a governance problem. This proposal names an owner for every contract, uses an ADR as the gate for new styles and breaking changes and puts lint, breaking-change, schema registry and contract-test checks in CI.
 
-Once an organization has more than a handful of teams, integration choices stop being made in one place. One team ships REST with OpenAPI, another adds gRPC for an internal query, a third starts publishing events to Kafka, and somebody wires a partner in with webhooks. Each choice can be right for its interaction. The trouble starts later, when nobody can say who owns a given contract, which consumers depend on it, or whether a change merged on Tuesday will break a consumer that replays last month's events.
+Once an organization has more than a handful of teams, integration choices stop being made in one place. One team ships REST with OpenAPI, another adds gRPC for an internal query, a third starts publishing events to Kafka and somebody wires a partner in with webhooks. Each choice can be right for its interaction. The trouble starts later, when nobody can say who owns a given contract, which consumers depend on it, or whether a change merged on Tuesday will break a consumer that replays last month's events.
 
-That is the situation this article is about. The decision itself (which style fits which interaction) is covered elsewhere in the series and in the [companion repository](https://github.com/wallaceespindola/integration-patterns-compared). Here I focus on the process around those decisions: who owns a contract, when an Architecture Decision Record (ADR) is required, which checks run in CI, how dead-letter queues are owned and replayed, how deprecation works and which metrics tell you the setup is healthy. It's a proposal built from the repo's decision framework and examples. I don't have adoption numbers from a live rollout, and I won't invent any.
+The decision itself (which style fits which interaction) is covered elsewhere in the series and in the [companion repository](https://github.com/wallaceespindola/integration-patterns-compared). This article covers the process around those decisions: who owns a contract, when an Architecture Decision Record (ADR) is required, which checks run in CI, how dead-letter queues are owned and replayed, how deprecation works and which metrics tell you the setup is healthy. It's a proposal built from the repo's decision framework and examples. I don't have adoption numbers from a live rollout, and I won't invent any.
 
 ## The model in one paragraph
 
@@ -14,13 +14,13 @@ Every integration contract (an OpenAPI file, a `.proto` package, an AsyncAPI doc
 
 ![Contract change flow: a pull request that changes a contract runs four CI gates in order (lint with Spectral and buf lint, breaking-change check with OpenAPI diff and buf breaking, schema registry compatibility BACKWARD, consumer contract tests with Pact); a breaking change or a new style then needs an ADR and review by the contract owner before merge and publish to the catalog](diagrams/contract-gates.png)
 
-The flow in the diagram is boring on purpose. Most changes are additive, pass the gates and merge with no extra ceremony. The ADR path is the exception, and it's meant to be.
+I'd keep the flow in the diagram dull. Most changes are additive, pass the gates and merge with no extra ceremony, and only a breaking change or a new style takes the ADR path.
 
 ## Who owns what
 
 Governance gets vague fast when ownership is implied. I'd write the roles down, per contract, in the catalog entry.
 
-- **Contract owner:** the producing team. It owns the schema, its compatibility mode, its version and its deprecation dates. For an event topic it also owns the topic name and partition key, because changing either breaks ordering for every consumer.
+- **Contract owner:** the producing team. It owns the schema, its compatibility mode, its version and its deprecation dates. For an event topic it also owns the topic name and partition key. Changing the key breaks per-key ordering, and renaming the topic strands every subscribed consumer.
 - **Consumer teams:** they own their consumers, their contract tests against the producer, their DLQ and the replay of whatever lands there. They don't own the producer's schema, but they get a say in breaking changes through the contract tests and the ADR review.
 - **Platform team:** it runs the shared infrastructure (broker, gateway, schema registry, catalog) as a product. The repo's context file is blunt about the broker: it "becomes a tier-0 platform", so its operations, security and disaster recovery need planning like any other product.
 - **Architecture reviewers:** a small group that reviews ADRs for new integration styles. They don't approve routine schema changes.
@@ -41,14 +41,14 @@ Two lines in that list carry most of the governance. The producer owns the schem
 
 ## ADRs as the gate for new styles and breaking changes
 
-An ADR for every field added to a schema would kill the process within a month. So I'd require one in exactly two cases:
+An ADR for every field added to a schema would bury the process in paperwork. So I'd require one in exactly two cases:
 
 1. **A new integration style** for the organization or for a domain: the first gRPC service, the first MQTT bridge, the first MCP server in front of an internal API, the first webhook offered to partners.
 2. **A breaking change** to a published contract: removing or renaming a field, changing a type, changing a topic's partition key, moving a consumer from a synchronous call to an event.
 
-The repo's ADR template is short on purpose. It asks for the context (consumers, volume, latency budget, consistency need, trust boundary, team capabilities), at least two options considered, the decision with its drivers, and the consequences: coupling introduced, failure modes, operational cost, security model, migration path and what would make you revisit. The last item is the one I'd insist on. "Revisit if a consumer needs a synchronous answer before checkout completes" is a concrete trigger. Without it, an ADR records a choice but never tells a future reader when the choice stopped being valid.
+The repo's ADR template is short on purpose. It asks for the context (consumers, volume, latency budget, consistency need, trust boundary, team capabilities), the options considered (I'd require at least two), the decision with its drivers and the consequences: coupling introduced, failure modes, operational cost, security model, migration path and what would make you revisit. The last item is the one I'd insist on. "Revisit if a consumer needs a synchronous answer before checkout completes" is a concrete trigger. Without it, an ADR records the choice and leaves a future reader guessing when it stopped being valid.
 
-Why an ADR and not a ticket or a chat thread? Because the context file treats protocols as the consequence of decisions about coupling (temporal, location, format, semantic, platform, deployment), consistency and failure modes. Those reasons get lost when a team copies "we use Kafka for this" without the context that justified it. The ADR is also the natural place to fight the anti-pattern the context calls "one protocol everywhere": forcing REST, gRPC or Kafka on every interaction regardless of fit. A new style has to argue for itself, and so does the old one when it's being reused somewhere it doesn't fit.
+I prefer an ADR over a ticket or a chat thread because the context file treats protocols as the consequence of decisions about coupling (temporal, location, format, semantic, platform, deployment), consistency and failure modes. Those reasons get lost when a team copies "we use Kafka for this" without the context that justified it. The ADR is also the natural place to fight the anti-pattern the context calls "one protocol everywhere": forcing REST, gRPC or Kafka on every interaction regardless of fit. A new style has to argue for itself, and so does the old one when it's being reused somewhere it doesn't fit.
 
 ## The CI gates
 
@@ -149,7 +149,7 @@ The policy also covers protocol migrations. Transcoding at the edge (gRPC to RES
 
 ## DLQ ownership and replay procedures
 
-The resilience item in the context file's non-functional checklist ends with a phrase I'd put in every integration standard: "DLQs with an owner and a replay procedure." A DLQ without both is a place where messages go to be forgotten.
+The resilience item in the context file's non-functional checklist ends with a phrase I'd put in every integration standard: "DLQs with an owner and a replay procedure." Without both, a DLQ just collects messages nobody looks at.
 
 Replay is only safe if consumers are idempotent, and you get that at design time, long before anyone opens a runbook. Delivery is at-least-once whenever a relay can crash between publishing and marking a row as published, as the outbox sequence shows:
 
@@ -212,7 +212,7 @@ This process has a cost, and it isn't the right fit everywhere.
 - **Central review can become a bottleneck:** the same risk the context file names for an ESB with business logic, a "bottleneck team and a single point of change". Keep the architecture reviewers out of routine schema changes, or they'll become the queue everyone routes around.
 - **The registry and catalog are platforms to run:** like a self-hosted broker, they need upgrades, capacity and security. If the organization can't staff that, start with managed offerings and a catalog that's just Markdown in a repo.
 
-The rule of thumb I'd use: govern contracts in proportion to how many teams depend on them. One consumer, same team, no ADR. Many consumers across domains, full gates.
+My rule of thumb is to govern contracts in proportion to how many teams depend on them. A contract with one consumer in the same team needs no ADR, while one with many consumers across domains gets the full gates.
 
 ## Takeaways
 
